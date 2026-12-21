@@ -205,11 +205,11 @@ export default function LegalPage() {
                     <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
                       Kofe Labs LLC
                       <br />
-                      4416 Betty Street
+                      3139 W. Holcombe Blvd - Suite 2052
                       <br />
-                      Bellaire, Texas 77401
+                      Houston, Texas 77025
                       <br />
-                      346-775-1578
+                      (832) 387-4098
                       <br />
                       Email:{" "}
                       <a href="mailto:hello@kofelabs.com">
@@ -547,11 +547,11 @@ export default function LegalPage() {
                   <p>
                     Kofe Labs LLC
                     <br />
-                    4416 Betty Street
+                    3139 W. Holcombe Blvd - Suite 2052
                     <br />
-                    Bellaire, Texas 77401
+                    Houston, Texas 77025
                     <br />
-                    346-775-1578
+                    (832) 387-4098
                     <br />
                     Email:{" "}
                     <a href="mailto:hello@kofelabs.com">
@@ -822,11 +822,11 @@ export default function LegalPage() {
                   <p>
                     Kofe Labs LLC
                     <br />
-                    4416 Betty Street
+                    3139 W. Holcombe Blvd - Suite 2052
                     <br />
-                    Bellaire, Texas 77401
+                    Houston, Texas 77025
                     <br />
-                    346-775-1578
+                    (832) 387-4098
                     <br />
                     Email:{" "}
                     <a href="mailto:hello@kofelabs.com">
