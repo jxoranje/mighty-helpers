@@ -218,6 +218,20 @@ export default function KidRewardsPage() {
     setKid(updatedKid as Kid);
     setConfirmingRewardId(null);
 
+        const { error: redemptionError } = await supabase
+      .from("reward_redemptions")
+      .insert({
+        household_id: householdId,
+        reward_id: reward.id,
+        kid_id: kid.id,
+        stars_spent: rewardCost,
+        redeemed_at: new Date().toISOString(),
+      } as never);
+
+    if (redemptionError) {
+      console.error("Unable to record redemption:", redemptionError);
+    }
+
     setCelebration({
       title: reward.title,
       cost: rewardCost,

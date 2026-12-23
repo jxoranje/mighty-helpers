@@ -78,6 +78,20 @@ type CompleteKidChoreResult = {
   assigned_for_date: string | null;
 };
 
+type UndoKidChoreResult = {
+  out_kid_id: string;
+  out_stars: number;
+  out_stars_removed: number;
+};
+
+type ChoreCelebration = {
+  title: string;
+  starsEarned: number;
+  totalStars: number;
+};
+
+const CONFETTI = ["🎉", "⭐", "✨", "🎊", "🌟", "💫"];
+
 type HeroStyle = {
   background: string;
   text: string;
@@ -243,6 +257,8 @@ export default function KidChoresPage() {
   const [kid, setKid] = useState<KidRow | null>(null);
   const [choreItems, setChoreItems] = useState<KidChoreItem[]>([]);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [confirmingUndoId, setConfirmingUndoId] = useState<string | null>(null);
+  const [celebration, setCelebration] = useState<ChoreCelebration | null>(null);
   const [completionErrors, setCompletionErrors] = useState<
     Record<string, string>
   >({});
@@ -392,6 +408,22 @@ export default function KidChoresPage() {
     };
   }, [kidId, supabase]);
 
+    useEffect(() => {
+    if (!celebration) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setCelebration(null);
+    }
+
+    const timer = window.setTimeout(() => setCelebration(null), 3200);
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [celebration]);
+
   async function completeChore(item: KidChoreItem) {
     if (!kid || item.status === "completed" || updatingId !== null) {
       return;
@@ -447,11 +479,11 @@ export default function KidChoresPage() {
         )
       );
 
-      setMessage(
-        `You earned ${result.stars_earned} ${
-          result.stars_earned === 1 ? "star" : "stars"
-        }!`
-      );
+      setCelebration({
+        title: item.title,
+        starsEarned: result.stars_earned,
+        totalStars: result.stars,
+      });
     } catch (err: unknown) {
       console.error("complete_kid_chore failed", err);
 
@@ -488,6 +520,76 @@ export default function KidChoresPage() {
       setCompletionErrors((previous) => ({
         ...previous,
         [item.id]: finalMessage,
+      }));
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+    async function undoChore(item: KidChoreItem) {
+    if (!kid || item.status !== "completed" || updatingId !== null) {
+      return;
+    }
+
+    setPageError("");
+    setMessage("");
+    setUpdatingId(item.id);
+
+    try {
+      const { data, error } = await supabase
+        .rpc("undo_kid_chore", {
+          p_kid_id: kid.id,
+          p_assignment_id: item.id,
+        })
+        .single();
+
+      if (error) {
+        throw error;
+      }
+
+      const result = data as UndoKidChoreResult | null;
+
+      if (!result) {
+        throw new Error("No undo result was returned.");
+      }
+
+      setKid((current) =>
+        current ? { ...current, stars: result.out_stars } : current
+      );
+
+      setChoreItems((previous) =>
+        previous.map((entry) => {
+          if (entry.id !== item.id) return entry;
+
+          if (item.recurrence_type === "one_off") {
+            return { ...entry, status: "assigned" };
+          }
+
+          return {
+            ...entry,
+            id: `recurring-${item.chore_id}`,
+            source: "recurring",
+            status: "recurring",
+            assigned_for_date: null,
+          };
+        })
+      );
+
+      setConfirmingUndoId(null);
+      setMessage(
+        `Undone. ${result.out_stars_removed} ${
+          result.out_stars_removed === 1 ? "star was" : "stars were"
+        } taken back.`
+      );
+    } catch (err: unknown) {
+      console.error("undo_kid_chore failed", err);
+
+      setCompletionErrors((previous) => ({
+        ...previous,
+        [item.id]:
+          typeof err === "object" && err !== null && "message" in err
+            ? String((err as { message?: unknown }).message)
+            : "Unable to undo this chore.",
       }));
     } finally {
       setUpdatingId(null);
@@ -619,6 +721,7 @@ export default function KidChoresPage() {
                   const isUpdating = updatingId === item.id;
                   const inlineError = completionErrors[item.id];
                   const category = getChoreIcon(item.category);
+                  const isConfirmingUndo = confirmingUndoId === item.id;
 
                   return (
                     <article
@@ -692,14 +795,27 @@ export default function KidChoresPage() {
                         </div>
 
                         {isCompleted ? (
-                          <button
-                            type="button"
-                            disabled
-                            className="inline-flex min-h-[76px] w-full cursor-not-allowed items-center justify-center gap-3 rounded-[1.35rem] border border-[var(--border-soft)] bg-[var(--panel-soft)] px-5 py-4 text-lg font-bold text-[var(--muted)]"
-                          >
-                            <span className="text-3xl">✓</span>
-                            Done!
-                          </button>
+                          <div className="flex items-stretch gap-2">
+                            <button
+                              type="button"
+                              disabled
+                              className="inline-flex min-h-[76px] flex-1 cursor-not-allowed items-center justify-center gap-3 rounded-[1.35rem] border border-[var(--border-soft)] bg-[var(--panel-soft)] px-5 py-4 text-lg font-bold text-[var(--muted)]"
+                            >
+                              <span className="text-3xl">✓</span>
+                              Done!
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingUndoId(item.id)}
+                              disabled={updatingId !== null}
+                              aria-label={`Undo ${item.title}`}
+                              title="Undo"
+                              className="inline-flex w-14 shrink-0 items-center justify-center rounded-[1.35rem] border border-[var(--border-strong)] bg-white text-xl font-bold text-[var(--muted)] transition-colors hover:border-[var(--danger-border)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)] disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              ✕
+                            </button>
+                          </div>
                         ) : (
                           <button
                             type="button"
@@ -712,6 +828,38 @@ export default function KidChoresPage() {
                           </button>
                         )}
                       </div>
+
+                      {isConfirmingUndo && (
+                        <div className="mt-4 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] p-4 text-center">
+                          <p className="text-base font-semibold text-[var(--danger-text)]">
+                            Undo “{item.title}”?
+                          </p>
+                          <p className="mt-1 text-sm text-[var(--danger-text)]">
+                            This takes back {item.star_value}{" "}
+                            {item.star_value === 1 ? "star" : "stars"}.
+                          </p>
+
+                          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:justify-center">
+                            <button
+                              type="button"
+                              onClick={() => void undoChore(item)}
+                              disabled={updatingId !== null}
+                              className="inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--danger-button)] px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              {isUpdating ? "Undoing…" : "Yes, undo it"}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingUndoId(null)}
+                              disabled={updatingId !== null}
+                              className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white px-5 py-2 text-sm font-semibold text-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              Keep it
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       {inlineError && (
                         <div
@@ -737,6 +885,82 @@ export default function KidChoresPage() {
             </Link>
           </div>
         </div>
+                {celebration && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Chore completed"
+            onClick={() => setCelebration(null)}
+          >
+            <style>{`
+              @keyframes mh-fall {
+                0% { transform: translateY(-12vh) rotate(0deg); opacity: 1; }
+                100% { transform: translateY(112vh) rotate(360deg); opacity: 0.9; }
+              }
+              @keyframes mh-pop {
+                0% { transform: scale(0.7); opacity: 0; }
+                60% { transform: scale(1.06); opacity: 1; }
+                100% { transform: scale(1); opacity: 1; }
+              }
+              @media (prefers-reduced-motion: reduce) {
+                .mh-confetti, .mh-pop { animation: none !important; }
+                .mh-confetti { display: none; }
+              }
+            `}</style>
+
+            <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+              {Array.from({ length: 24 }).map((_, index) => (
+                <span
+                  key={index}
+                  className="mh-confetti absolute top-0 text-2xl"
+                  style={{
+                    left: `${(index * 41) % 100}%`,
+                    animation: `mh-fall ${2.2 + (index % 5) * 0.4}s linear ${
+                      (index % 8) * 0.15
+                    }s 1 both`,
+                  }}
+                >
+                  {CONFETTI[index % CONFETTI.length]}
+                </span>
+              ))}
+            </div>
+
+            <div
+              className="mh-pop relative w-full max-w-sm rounded-[2rem] border border-[var(--star-border)] bg-[linear-gradient(135deg,_#fff7d6_0%,_#ffe7b8_100%)] p-8 text-center shadow-[0_30px_80px_rgba(0,0,0,0.3)]"
+              style={{ animation: "mh-pop 0.45s ease-out both" }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <p className="text-6xl" aria-hidden="true">🌟</p>
+
+              <h2 className="mt-4 text-3xl font-semibold tracking-tight text-[var(--foreground)]">
+                Great job, {kid.name}!
+              </h2>
+
+              <p className="mt-2 text-base text-[var(--foreground-soft)]">
+                {celebration.title}
+              </p>
+
+              <p className="mt-4 text-2xl font-bold text-[var(--star-text)]">
+                +{celebration.starsEarned}{" "}
+                {celebration.starsEarned === 1 ? "star" : "stars"}!
+              </p>
+
+              <p className="mt-1 text-sm text-[var(--foreground-soft)]">
+                You now have {celebration.totalStars} total.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setCelebration(null)}
+                autoFocus
+                className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[var(--accent)] px-6 py-3 text-base font-semibold text-white shadow-[0_12px_24px_rgba(15,118,110,0.25)]"
+              >
+                Keep going! 🎉
+              </button>
+            </div>
+          </div>
+        )}
       </main>
     </>
   );

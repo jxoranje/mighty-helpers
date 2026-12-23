@@ -25,6 +25,21 @@ type Kid = {
   archived_at?: string | null;
 };
 
+type RedemptionRow = {
+  id: string;
+  stars_spent: number | null;
+  redeemed_at: string;
+  kids: { name: string } | { name: string }[] | null;
+  rewards:
+    | { title: string; is_mystery: boolean | null }
+    | { title: string; is_mystery: boolean | null }[]
+    | null;
+};
+
+function firstOf<T>(value: T | T[] | null): T | null {
+  return Array.isArray(value) ? value[0] ?? null : value;
+}
+
 const KID_SELECT_COLUMNS =
   "id, household_id, name, avatar, stars, level, streak_days, color";
 
@@ -161,6 +176,8 @@ export default function DashboardPage() {
   const [subscriptionMessage, setSubscriptionMessage] = useState("");
   const [subscriptionError, setSubscriptionError] = useState("");
 
+  const [redemptions, setRedemptions] = useState<RedemptionRow[]>([]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -226,6 +243,24 @@ export default function DashboardPage() {
 
         setKids((kidRows as Kid[]) || []);
         setArchivedKids((archivedRows as Kid[]) || []);
+
+                const { data: redemptionRows, error: redemptionsError } = await supabase
+          .from("reward_redemptions")
+          .select(
+            "id, stars_spent, redeemed_at, kids(name), rewards(title, is_mystery)"
+          )
+          .eq("household_id", membership.household_id)
+          .order("redeemed_at", { ascending: false })
+          .limit(5);
+
+        if (cancelled) return;
+
+        if (redemptionsError) {
+          console.error("Unable to load recent redemptions:", redemptionsError);
+        } else {
+          setRedemptions((redemptionRows as RedemptionRow[]) || []);
+        }
+
       } catch (err: unknown) {
         console.error("Unable to load parent dashboard:", err);
 
@@ -1070,6 +1105,57 @@ export default function DashboardPage() {
                       </div>
                     )}
                   </section>
+
+          <section className="mt-10">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--muted-strong)]">
+              Recent activity
+            </p>
+
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--foreground)]">
+              Redeemed rewards
+            </h2>
+
+            {redemptions.length === 0 ? (
+              <p className="mt-4 rounded-[1.5rem] border border-dashed border-[var(--border-strong)] bg-[var(--panel-muted)] p-5 text-sm text-[var(--muted)]">
+                No rewards have been redeemed yet.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {redemptions.map((item) => {
+                  const kidInfo = firstOf(item.kids);
+                  const rewardInfo = firstOf(item.rewards);
+
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[1.5rem] border border-[var(--star-border)] bg-[var(--star-soft)] px-5 py-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-base font-semibold text-[var(--foreground)]">
+                          🎁 {rewardInfo?.title ?? "Reward"}
+                          {rewardInfo?.is_mystery ? " (mystery)" : ""}
+                        </p>
+                        <p className="mt-1 text-sm text-[var(--foreground-soft)]">
+                          {kidInfo?.name ?? "Helper"} ·{" "}
+                          {new Date(item.redeemed_at).toLocaleString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      </div>
+
+                      <span className="rounded-full border border-[var(--star-border)] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--star-text)]">
+                        {item.stars_spent ?? 0}{" "}
+                        {(item.stars_spent ?? 0) === 1 ? "star" : "stars"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
 
                   <section className="mt-8">
                     <details className="rounded-[1.5rem] border border-[var(--border-soft)] bg-white/70 p-5 shadow-sm">
