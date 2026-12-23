@@ -302,7 +302,12 @@ export default function KidProfilePage() {
                   className="inline-flex min-h-10 items-center justify-center rounded-full border border-[var(--accent)] bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent-hover)] active:translate-y-0"
                 >
                   Today’s chores →
-                </Link>
+                <Link
+                  href={`/kids/${kid.id}/rewards`}
+                  className="inline-flex min-h-10 items-center justify-center rounded-full border border-[var(--star-border)] bg-[var(--star-soft)] px-4 py-2 text-sm font-semibold text-[var(--star-text)] shadow-sm transition-transform duration-200 hover:-translate-y-0.5 active:translate-y-0"
+                >
+                  🎁 Rewards
+                </Link></Link>
               </div>
 
               <section className="relative mt-7 overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,_#8edfc3_0%,_#7a84ff_100%)] p-6 text-white shadow-[0_18px_45px_rgba(72,86,156,0.22)] sm:p-8">

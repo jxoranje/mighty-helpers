@@ -255,9 +255,9 @@ export default function KidsPage() {
                     return (
                       <Link
                         key={kid.id}
-                        href={`/kids/${kid.id}/chores`}
+                        href={`/kids/${kid.id}`}
                         className={`group min-h-[220px] rounded-[1.9rem] border p-6 text-left transition-all duration-200 hover:-translate-y-1 hover:brightness-[1.02] active:translate-y-0 sm:p-7 ${style.tile}`}
-                        aria-label={`Open chores for ${kid.name}`}
+                         aria-label={`Open ${kid.name}'s profile`}
                       >
                         <div className="flex h-full flex-col justify-between">
                           <div className="flex items-start justify-between gap-4">
@@ -294,7 +294,7 @@ export default function KidsPage() {
                             <p
                               className={`mt-5 text-sm leading-6 sm:text-base ${style.softText}`}
                             >
-                              Tap to see {firstName}’s chores.
+                              Tap to see {firstName}’s chores and rewards.
                             </p>
                           </div>
                         </div>

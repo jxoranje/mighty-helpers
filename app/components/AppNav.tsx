@@ -8,10 +8,18 @@ import { createBrowserClient } from "@/lib/supabase/client";
 import logo from "@/app/components/images/logo.png";
 
 const NAV_ITEMS = [
-  { href: "/kids", label: "Select Helpers" },
-  { href: "/dashboard", label: "Parent Dashboard" },
-  { href: "/chores", label: "Chores" },
-  { href: "/rewards", label: "Rewards" },
+  {
+    label: "Kids",
+    icon: "🌟",
+    href: "/kids",
+    matches: ["/kids"],
+  },
+  {
+    label: "Parent Dashboard",
+    icon: "🏠",
+    href: "/dashboard",
+    matches: ["/dashboard", "/chores", "/rewards", "/settings"],
+  },
 ];
 
 export default function AppNav() {
@@ -43,39 +51,44 @@ export default function AppNav() {
         <Link
           href="/kids"
           className="flex shrink-0 items-center gap-2"
-          aria-label="Go to Mighty Helpers dashboard"
+          aria-label="Go to Mighty Helpers home"
         >
           <Image
             src={logo}
             alt=""
-            width={32}
-            height={32}
-            className="h-8 w-8 rounded-xl object-cover shadow-sm"
+            width={40}
+            height={40}
+            className="h-10 w-10 rounded-xl object-cover shadow-sm"
             priority
           />
 
-          <span className="hidden text-sm font-semibold text-[var(--foreground)] sm:inline">
+          <span className="hidden text-sm font-semibold text-[var(--foreground)] md:inline">
             Mighty Helpers
           </span>
         </Link>
 
         <nav
-          className="flex flex-wrap items-center justify-end gap-1 sm:gap-2"
+          className="flex items-center justify-end gap-2 sm:gap-3"
           aria-label="Main navigation"
         >
           {NAV_ITEMS.map((item) => {
-            const isActive = pathname?.startsWith(item.href);
+            const isActive = item.matches.some(
+              (path) =>
+                pathname === path || pathname?.startsWith(`${path}/`)
+            );
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+                aria-current={isActive ? "page" : undefined}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 ${
                   isActive
-                    ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                    : "text-[var(--foreground)] hover:bg-[var(--panel-soft)]"
+                    ? "bg-[var(--accent)] text-white shadow-[0_10px_24px_rgba(15,118,110,0.25)]"
+                    : "border border-[var(--border-strong)] bg-white text-[var(--foreground)] shadow-sm hover:bg-[var(--panel-soft)]"
                 }`}
               >
+                <span aria-hidden="true">{item.icon}</span>
                 {item.label}
               </Link>
             );
@@ -85,7 +98,7 @@ export default function AppNav() {
             type="button"
             onClick={() => void handleSignOut()}
             disabled={signingOut}
-            className="rounded-full border border-[var(--danger-border)] bg-white px-3 py-2 text-sm font-medium text-[var(--danger-text)] transition-colors hover:bg-[var(--danger-soft)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-11 items-center rounded-full border border-[var(--danger-border)] bg-white px-4 py-2 text-sm font-medium text-[var(--danger-text)] transition-colors hover:bg-[var(--danger-soft)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {signingOut ? "Logging out…" : "Log out"}
           </button>
