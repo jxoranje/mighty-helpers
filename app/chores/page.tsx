@@ -280,6 +280,10 @@ type ChoreFormProps = {
   onActiveChange: (value: boolean) => void;
   onCancel?: () => void;
   titleInputRef?: React.RefObject<HTMLInputElement | null>;
+  selectedKidIds?: string[];
+  onSelectedKidIdsChange?: (ids: string[]) => void;
+  templates?: Chore[];
+  onTemplateSelect?: (chore: Chore) => void;
 };
 
 function ChoreForm({
@@ -303,6 +307,10 @@ function ChoreForm({
   onActiveChange,
   onCancel,
   titleInputRef,
+  selectedKidIds = [],
+  onSelectedKidIdsChange,
+  templates = [],
+  onTemplateSelect,
 }: ChoreFormProps) {
   const isEditing = mode === "edit";
 
@@ -324,21 +332,87 @@ function ChoreForm({
   return (
     <form onSubmit={onSubmit} className="mt-6 space-y-4">
       <div>
-        <FieldLabel htmlFor="chore-helper">Helper</FieldLabel>
+             {!isEditing && templates.length > 0 && (
+        <div>
+          <FieldLabel htmlFor="chore-template">
+            Start from an existing chore{" "}
+            <span className="font-normal text-[var(--muted)]">(optional)</span>
+          </FieldLabel>
 
-        <FieldSelect
-          id="chore-helper"
-          value={kidId}
-          onChange={(event) => onKidChange(event.target.value)}
-        >
-          <option value="">Select a helper</option>
+          <FieldSelect
+            id="chore-template"
+            value=""
+            onChange={(event) => {
+              const chore = templates.find(
+                (item) => item.id === event.target.value
+              );
+              if (chore) onTemplateSelect?.(chore);
+            }}
+          >
+            <option value="">Add new chore</option>
+            {templates.map((chore) => (
+              <option key={chore.id} value={chore.id}>
+                {chore.title}
+              </option>
+            ))}
+          </FieldSelect>
+        </div>
+      )}
 
-          {kids.map((kid) => (
-            <option key={kid.id} value={kid.id}>
-              {kid.name}
-            </option>
-          ))}
-        </FieldSelect>
+      {isEditing ? (
+        <div>
+          <FieldLabel htmlFor="chore-helper">Helper</FieldLabel>
+
+          <FieldSelect
+            id="chore-helper"
+            value={kidId}
+            onChange={(event) => onKidChange(event.target.value)}
+          >
+            <option value="">Select a helper</option>
+
+            {kids.map((kid) => (
+              <option key={kid.id} value={kid.id}>
+                {kid.name}
+              </option>
+            ))}
+          </FieldSelect>
+        </div>
+      ) : (
+        <div>
+          <p className="mb-2 block text-sm font-medium text-[var(--foreground)]">
+            Helpers
+          </p>
+
+          <div className="space-y-2">
+            {kids.length > 1 && (
+              <FieldCheckbox
+                checked={selectedKidIds.length === kids.length}
+                onChange={(checked) =>
+                  onSelectedKidIdsChange?.(checked ? kids.map((k) => k.id) : [])
+                }
+                label="All helpers"
+                description="Add this chore for everyone at once."
+              />
+            )}
+
+            {kids.map((kid) => (
+              <FieldCheckbox
+                key={kid.id}
+                checked={selectedKidIds.includes(kid.id)}
+                onChange={(checked) =>
+                  onSelectedKidIdsChange?.(
+                    checked
+                      ? [...selectedKidIds, kid.id]
+                      : selectedKidIds.filter((id) => id !== kid.id)
+                  )
+                }
+                label={kid.name}
+                description=""
+              />
+            ))}
+          </div>
+        </div>
+      )}
       </div>
 
       <div>
@@ -462,6 +536,7 @@ export default function ChoresPage() {
   const [householdId, setHouseholdId] = useState<string | null>(null);
 
   const [newKidId, setNewKidId] = useState("");
+  const [newKidIds, setNewKidIds] = useState<string[]>([]);
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [newStarValue, setNewStarValue] = useState("1");
@@ -586,6 +661,7 @@ export default function ChoresPage() {
   }, [supabase]);
 
   function resetNewChoreForm() {
+    setNewKidIds([]);
     setNewKidId("");
     setNewTitle("");
     setNewDescription("");
@@ -632,8 +708,8 @@ export default function ChoresPage() {
       return;
     }
 
-    if (!newKidId) {
-      setError("Please choose a helper for this chore.");
+    if (newKidIds.length === 0) {
+      setError("Please choose at least one helper for this chore.");
       return;
     }
 
@@ -653,32 +729,35 @@ export default function ChoresPage() {
     setSavingChore(true);
 
     try {
-      const chorePayload: ChoreInsert = {
+      const chorePayloads: ChoreInsert[] = newKidIds.map((kidId) => ({
         household_id: householdId,
-        kid_id: newKidId,
+        kid_id: kidId,
         title,
         description: newDescription.trim() || null,
         star_value: starValue,
         category: newCategory || null,
         recurrence_type: newRecurrenceType,
         is_active: newIsActive,
-      };
+      }));
 
       const { data, error: insertError } = await supabase
         .from("chores")
-        .insert(chorePayload as never)
-        .select(CHORE_SELECT)
-        .single();
+        .insert(chorePayloads as never)
+        .select(CHORE_SELECT);
 
       if (insertError) {
         throw insertError;
       }
 
-      const newChore = normalizeChore(data as ChoreRow);
+      const newChores = ((data as ChoreRow[]) || []).map(normalizeChore);
 
-      setChores((previous) => sortChores([...previous, newChore]));
+      setChores((previous) => sortChores([...previous, ...newChores]));
       resetNewChoreForm();
-      setMessage(`${newChore.title} was added.`);
+      setMessage(
+        newChores.length === 1
+          ? `${title} was added.`
+          : `${title} was added for ${newChores.length} helpers.`
+      );
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : "Unable to add this chore."
@@ -833,6 +912,26 @@ export default function ChoresPage() {
     () => chores.reduce((sum, chore) => sum + (chore.star_value || 0), 0),
     [chores]
   );
+
+  const choreTemplates = useMemo(() => {
+    const seen = new Map<string, Chore>();
+
+    for (const chore of chores) {
+      const key = chore.title.trim().toLowerCase();
+      if (!seen.has(key)) seen.set(key, chore);
+    }
+
+    return [...seen.values()].sort((a, b) => a.title.localeCompare(b.title));
+  }, [chores]);
+
+  function handleTemplateSelect(chore: Chore) {
+    setNewTitle(chore.title);
+    setNewDescription(chore.description ?? "");
+    setNewStarValue(String(chore.star_value));
+    setNewCategory((chore.category as ChoreCategoryKey) ?? "");
+    setNewRecurrenceType(chore.recurrence_type);
+    setNewIsActive(true);
+  }
 
   const editingMode = Boolean(editingChoreId);
 
@@ -1148,6 +1247,10 @@ export default function ChoresPage() {
                       onActiveChange={setEditingIsActive}
                       onCancel={cancelEditingChore}
                       titleInputRef={choreTitleInputRef}
+                      selectedKidIds={newKidIds}
+                      onSelectedKidIdsChange={setNewKidIds}
+                      templates={choreTemplates}
+                      onTemplateSelect={handleTemplateSelect}
                     />
                   ) : (
                     <ChoreForm
