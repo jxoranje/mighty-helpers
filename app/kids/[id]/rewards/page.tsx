@@ -29,6 +29,14 @@ type Reward = {
   created_at?: string | null;
 };
 
+type Celebration = {
+  title: string;
+  cost: number;
+  isMystery: boolean;
+};
+
+const CONFETTI = ["🎉", "⭐", "✨", "🎊", "🌟", "💫"];
+
 export default function KidRewardsPage() {
   const supabase = useMemo(() => createBrowserClient(), []);
   const params = useParams<{ id: string }>();
@@ -42,6 +50,7 @@ export default function KidRewardsPage() {
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [redeemingRewardId, setRedeemingRewardId] = useState<string | null>(null);
   const [confirmingRewardId, setConfirmingRewardId] = useState<string | null>(null);
+  const [celebration, setCelebration] = useState<Celebration | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,6 +145,17 @@ export default function KidRewardsPage() {
     };
   }, [kidId, supabase]);
 
+    useEffect(() => {
+    if (!celebration) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setCelebration(null);
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [celebration]);
+
   function startRewardConfirmation(reward: Reward) {
     if (!kid) return;
 
@@ -198,26 +218,14 @@ export default function KidRewardsPage() {
     setKid(updatedKid as Kid);
     setConfirmingRewardId(null);
 
-    const rewardName = reward.is_mystery ? "your mystery reward" : `"${reward.title}"`;
-
-    setPageMessage(
-      `${kid.name} redeemed ${rewardName} for ${rewardCost} ${
-        rewardCost === 1 ? "star" : "stars"
-      }.`
-    );
+    setCelebration({
+      title: reward.title,
+      cost: rewardCost,
+      isMystery: Boolean(reward.is_mystery),
+    });
   }
 
   const currentStars = kid?.stars ?? 0;
-
-  const availableNow = useMemo(
-    () => rewards.filter((reward) => currentStars >= (reward.cost_stars ?? 0)),
-    [rewards, currentStars]
-  );
-
-  const earnNext = useMemo(
-    () => rewards.filter((reward) => currentStars < (reward.cost_stars ?? 0)),
-    [rewards, currentStars]
-  );
 
   if (loading) {
     return (
@@ -334,50 +342,12 @@ export default function KidRewardsPage() {
           </div>
         </section>
 
-        <section className="mt-8 grid gap-4 md:grid-cols-3">
-          <div className="rounded-[1.5rem] border border-[var(--border-soft)] bg-white/80 p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--muted-strong)]">
-              Available now
-            </p>
-            <p className="mt-3 text-3xl font-semibold tracking-tight text-[var(--foreground)]">
-              {availableNow.length}
-            </p>
-            <p className="mt-2 text-sm text-[var(--muted)]">
-              Rewards that can be redeemed right away.
-            </p>
-          </div>
-
-          <div className="rounded-[1.5rem] border border-[var(--border-soft)] bg-white/80 p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--muted-strong)]">
-              Earn next
-            </p>
-            <p className="mt-3 text-3xl font-semibold tracking-tight text-[var(--foreground)]">
-              {earnNext.length}
-            </p>
-            <p className="mt-2 text-sm text-[var(--muted)]">
-              Rewards still waiting for more stars.
-            </p>
-          </div>
-
-          <div className="rounded-[1.5rem] border border-[var(--border-soft)] bg-white/80 p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--muted-strong)]">
-              Ready to choose
-            </p>
-            <p className="mt-3 text-sm leading-6 text-[var(--foreground-soft)]">
-              Choose a reward, confirm your choice, and your stars will be used right away.
-            </p>
-          </div>
-        </section>
-
         <section className="mt-10">
           <div className="flex items-end justify-between gap-3">
             <div>
               <h2 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
                 Available rewards
               </h2>
-              <p className="mt-1 text-sm text-[var(--muted)]">
-                The best rewards should feel exciting before they’re redeemed.
-              </p>
             </div>
           </div>
 
@@ -498,6 +468,85 @@ export default function KidRewardsPage() {
           )}
         </section>
       </div>
+            {celebration && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reward redeemed"
+          onClick={() => setCelebration(null)}
+        >
+          <style>{`
+            @keyframes mh-fall {
+              0% { transform: translateY(-12vh) rotate(0deg); opacity: 1; }
+              100% { transform: translateY(112vh) rotate(360deg); opacity: 0.9; }
+            }
+            @keyframes mh-pop {
+              0% { transform: scale(0.7); opacity: 0; }
+              60% { transform: scale(1.06); opacity: 1; }
+              100% { transform: scale(1); opacity: 1; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .mh-confetti, .mh-pop { animation: none !important; }
+              .mh-confetti { display: none; }
+            }
+          `}</style>
+
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {Array.from({ length: 28 }).map((_, index) => (
+              <span
+                key={index}
+                className="mh-confetti absolute top-0 text-2xl"
+                style={{
+                  left: `${(index * 37) % 100}%`,
+                  animation: `mh-fall ${2.4 + (index % 5) * 0.45}s linear ${
+                    (index % 8) * 0.18
+                  }s 1 both`,
+                }}
+              >
+                {CONFETTI[index % CONFETTI.length]}
+              </span>
+            ))}
+          </div>
+
+          <div
+            className="mh-pop relative w-full max-w-md rounded-[2rem] border border-[var(--star-border)] bg-[linear-gradient(135deg,_#fff7d6_0%,_#ffe7b8_100%)] p-8 text-center shadow-[0_30px_80px_rgba(0,0,0,0.3)]"
+            style={{ animation: "mh-pop 0.45s ease-out both" }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="text-6xl" aria-hidden="true">
+              🎁
+            </p>
+
+            <h2 className="mt-4 text-3xl font-semibold tracking-tight text-[var(--foreground)]">
+              Woohoo, {kid.name}!
+            </h2>
+
+            <p className="mt-3 text-sm uppercase tracking-[0.18em] text-[var(--star-text)]">
+              {celebration.isMystery ? "Your mystery reward is" : "You unlocked"}
+            </p>
+
+            <p className="mt-2 text-2xl font-semibold text-[var(--foreground)]">
+              {celebration.title}
+            </p>
+
+            <p className="mt-4 text-sm text-[var(--foreground-soft)]">
+              You spent {celebration.cost}{" "}
+              {celebration.cost === 1 ? "star" : "stars"}. You have{" "}
+              {kid.stars ?? 0} {(kid.stars ?? 0) === 1 ? "star" : "stars"} left.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setCelebration(null)}
+              autoFocus
+              className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[var(--accent)] px-6 py-3 text-base font-semibold text-white shadow-[0_12px_24px_rgba(15,118,110,0.25)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+            >
+              Yay! 🎉
+            </button>
+          </div>
+        </div>
+      )}
     </main>
     </>
   );
