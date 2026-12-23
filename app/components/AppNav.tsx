@@ -15,7 +15,7 @@ const NAV_ITEMS = [
     matches: ["/kids"],
   },
   {
-    label: "Parent Dashboard",
+    label: "Dashboard",
     icon: "🏠",
     href: "/dashboard",
     matches: ["/dashboard", "/chores", "/rewards", "/settings"],
