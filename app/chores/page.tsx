@@ -1247,10 +1247,6 @@ export default function ChoresPage() {
                       onActiveChange={setEditingIsActive}
                       onCancel={cancelEditingChore}
                       titleInputRef={choreTitleInputRef}
-                      selectedKidIds={newKidIds}
-                      onSelectedKidIdsChange={setNewKidIds}
-                      templates={choreTemplates}
-                      onTemplateSelect={handleTemplateSelect}
                     />
                   ) : (
                     <ChoreForm
@@ -1273,6 +1269,10 @@ export default function ChoresPage() {
                       onRecurrenceTypeChange={setNewRecurrenceType}
                       onActiveChange={setNewIsActive}
                       titleInputRef={choreTitleInputRef}
+                      selectedKidIds={newKidIds}
+                      onSelectedKidIdsChange={setNewKidIds}
+                      templates={choreTemplates}
+                      onTemplateSelect={handleTemplateSelect}
                     />
                   )}
                 </section>
