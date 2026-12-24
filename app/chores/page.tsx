@@ -125,13 +125,15 @@ function normalizeChore(row: ChoreRow): Chore {
 
 function sortChores(list: Chore[]) {
   return [...list].sort((a, b) => {
-    const kidCompare = (a.kid_name || "").localeCompare(b.kid_name || "");
+    const titleCompare = a.title.localeCompare(b.title, undefined, {
+      sensitivity: "base",
+    });
 
-    if (kidCompare !== 0) {
-      return kidCompare;
+    if (titleCompare !== 0) {
+      return titleCompare;
     }
 
-    return a.title.localeCompare(b.title);
+    return (a.kid_name || "").localeCompare(b.kid_name || "");
   });
 }
 

@@ -334,7 +334,7 @@ export default function KidChoresPage() {
           )
           .eq("kid_id", kidId)
           .eq("is_active", true)
-          .in("recurrence_type", ["daily", "weekly", "biweekly"])
+                    .in("recurrence_type", ["daily", "weekly", "biweekly", "one_off"])
           .order("title", { ascending: true });
 
         if (cancelled) return;
@@ -375,8 +375,18 @@ export default function KidChoresPage() {
             .map((item) => item.chore_id)
         );
 
+        const assignedChoreIds = new Set(
+          normalizedAssignments.map((item) => item.chore_id)
+        );
+
         const normalizedRecurring = ((recurringRows as ChoreRow[]) || [])
-          .filter((row) => !choresCompletedTodayIds.has(row.id))
+          .filter((row) => {
+            if (row.recurrence_type === "one_off") {
+              return !assignedChoreIds.has(row.id);
+            }
+
+            return !choresCompletedTodayIds.has(row.id);
+          })
           .map(normalizeRecurringChore);
 
         setKid(typedKid);
