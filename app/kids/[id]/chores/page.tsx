@@ -622,12 +622,29 @@ export default function KidChoresPage() {
       ? item.done_ids?.[item.done_ids.length - 1]
       : item.id;
 
-    if (
-      !kid ||
-      updatingId !== null ||
-      !assignmentId ||
-      (!isRepeatable && item.status !== "completed")
-    ) {
+    console.log("undoChore clicked", {
+      itemId: item.id,
+      status: item.status,
+      recurrence: item.recurrence_type,
+      doneIds: item.done_ids,
+      assignmentId,
+      updatingId,
+      hasKid: Boolean(kid),
+    });
+
+    if (!kid || updatingId !== null) {
+      setCompletionErrors((previous) => ({
+        ...previous,
+        [item.id]: "Please wait a moment and try again.",
+      }));
+      return;
+    }
+
+    if (!assignmentId || (!isRepeatable && item.status !== "completed")) {
+      setCompletionErrors((previous) => ({
+        ...previous,
+        [item.id]: "There is nothing to undo for this chore.",
+      }));
       return;
     }
 
