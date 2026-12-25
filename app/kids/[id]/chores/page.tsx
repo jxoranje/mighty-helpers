@@ -157,7 +157,44 @@ const FALLBACK_COLOR_ORDER: KidColor[] = [
 ];
 
 function getTodayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return new Date().toLocaleDateString("en-CA");
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function parseIsoDate(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return Date.UTC(year, month - 1, day);
+}
+
+function formatIsoDate(ms: number) {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function getPeriodStartIso(
+  recurrence: RecurrenceType | null,
+  todayIso: string
+): string | null {
+  const todayMs = parseIsoDate(todayIso);
+
+  if (recurrence === "daily") {
+    return todayIso;
+  }
+
+  if (recurrence === "weekly") {
+    const daysSinceMonday = (new Date(todayMs).getUTCDay() + 6) % 7;
+    return formatIsoDate(todayMs - daysSinceMonday * DAY_MS);
+  }
+
+  if (recurrence === "biweekly") {
+    const anchorMs = parseIsoDate("2026-01-05");
+    const daysSinceAnchor = Math.floor((todayMs - anchorMs) / DAY_MS);
+    return formatIsoDate(
+      anchorMs + Math.floor(daysSinceAnchor / 14) * 14 * DAY_MS
+    );
+  }
+
+  return null;
 }
 
 function getChoreField(
@@ -376,7 +413,14 @@ export default function KidChoresPage() {
               return true;
             }
 
-            return item.assigned_for_date === todayIso;
+        const periodStart = getPeriodStartIso(
+              item.recurrence_type,
+              todayIso
+            );
+
+            return (
+              periodStart !== null && item.assigned_for_date === periodStart
+            );
           }
 
           return false;
