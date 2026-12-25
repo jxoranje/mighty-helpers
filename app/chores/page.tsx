@@ -20,7 +20,7 @@ type HouseholdMemberLookup = {
   household_id: string;
 };
 
-type RecurrenceType = "one_off" | "daily" | "weekly" | "biweekly";
+type RecurrenceType = "one_off" | "daily" | "weekly" | "biweekly" | "repeatable";
 
 type Kid = {
   id: string;
@@ -99,6 +99,8 @@ function formatRecurrenceLabel(recurrenceType: RecurrenceType) {
       return "Weekly";
     case "biweekly":
       return "Every other week";
+    case "repeatable":
+      return "Repeatable";
   }
 }
 
@@ -479,6 +481,7 @@ function ChoreForm({
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
             <option value="biweekly">Every other week</option>
+            <option value="repeatable">Repeatable (anytime)</option>
           </FieldSelect>
         </div>
       </div>

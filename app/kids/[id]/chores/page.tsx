@@ -8,7 +8,7 @@ import { createBrowserClient } from "@/lib/supabase/client";
 import { CHORE_CATEGORY_LIST } from "@/lib/chore-categories";
 import AppNav from "@/app/components/AppNav";
 
-type RecurrenceType = "one_off" | "daily" | "weekly" | "biweekly";
+type RecurrenceType = "one_off" | "daily" | "weekly" | "biweekly" | "repeatable";
 
 type KidColor = "blue" | "orange" | "green" | "purple" | "pink" | "yellow";
 
@@ -42,6 +42,7 @@ type AssignmentRow = {
   kid_id: string;
   chore_id: string;
   status: string;
+  created_at: string;
   assigned_for_date: string | null;
   chores: ChoreRelation;
 };
@@ -65,6 +66,7 @@ type KidChoreItem = {
   recurrence_type: RecurrenceType | null;
   status: "assigned" | "completed" | "recurring";
   assigned_for_date: string | null;
+  done_ids?: string[];
   star_value: number;
   category: string | null;
 };
@@ -306,6 +308,7 @@ export default function KidChoresPage() {
                 chore_id,
                 status,
                 assigned_for_date,
+                created_at,
                 chores!chore_assignments_chore_id_fkey(
                   title,
                   recurrence_type,
@@ -334,7 +337,7 @@ export default function KidChoresPage() {
           )
           .eq("kid_id", kidId)
           .eq("is_active", true)
-                    .in("recurrence_type", ["daily", "weekly", "biweekly", "one_off"])
+                    .in("recurrence_type", ["daily", "weekly", "biweekly", "one_off", "repeatable"])
           .order("title", { ascending: true });
 
         if (cancelled) return;
@@ -347,10 +350,24 @@ export default function KidChoresPage() {
           (assignmentRows as AssignmentRow[]) || []
         ).map(normalizeAssignment);
 
+                const todayLocal = new Date().toLocaleDateString("en-CA");
+        const repeatableDone = new Map<string, { id: string; at: string }[]>();
+
+        for (const row of (assignmentRows as AssignmentRow[]) || []) {
+          if (row.status !== "approved") continue;
+          if (getChoreField(row.chores, "recurrence_type") !== "repeatable") continue;
+          if (new Date(row.created_at).toLocaleDateString("en-CA") !== todayLocal) continue;
+
+          const list = repeatableDone.get(row.chore_id) ?? [];
+          list.push({ id: row.id, at: row.created_at });
+          repeatableDone.set(row.chore_id, list);
+        }
+
         const todayIso = getTodayIso();
 
         const visibleAssignments = normalizedAssignments.filter((item) => {
-          if (item.status === "assigned") {
+            if (item.recurrence_type === "repeatable") return false;
+            if (item.status === "assigned") {
             return true;
           }
 
@@ -381,13 +398,25 @@ export default function KidChoresPage() {
 
         const normalizedRecurring = ((recurringRows as ChoreRow[]) || [])
           .filter((row) => {
+            if (row.recurrence_type === "repeatable") return true;
+
             if (row.recurrence_type === "one_off") {
               return !assignedChoreIds.has(row.id);
             }
 
             return !choresCompletedTodayIds.has(row.id);
           })
-          .map(normalizeRecurringChore);
+          .map((row) => {
+            const item = normalizeRecurringChore(row);
+
+            if (row.recurrence_type !== "repeatable") return item;
+
+            const done = (repeatableDone.get(row.id) ?? [])
+              .sort((a, b) => a.at.localeCompare(b.at))
+              .map((entry) => entry.id);
+
+            return { ...item, done_ids: done };
+          });
 
         setKid(typedKid);
         setChoreItems([...visibleAssignments, ...normalizedRecurring]);
@@ -476,17 +505,24 @@ export default function KidChoresPage() {
       );
 
       setChoreItems((previous) =>
-        previous.map((entry) =>
-          entry.id === item.id
-            ? {
-                ...entry,
-                id: result.assignment_id,
-                source: "assignment",
-                status: "completed",
-                assigned_for_date: result.assigned_for_date,
-              }
-            : entry
-        )
+        previous.map((entry) => {
+          if (entry.id !== item.id) return entry;
+
+          if (item.recurrence_type === "repeatable") {
+            return {
+              ...entry,
+              done_ids: [...(entry.done_ids ?? []), result.assignment_id],
+            };
+          }
+
+          return {
+            ...entry,
+            id: result.assignment_id,
+            source: "assignment",
+            status: "completed",
+            assigned_for_date: result.assigned_for_date,
+          };
+        })
       );
 
       setCelebration({
@@ -537,7 +573,17 @@ export default function KidChoresPage() {
   }
 
     async function undoChore(item: KidChoreItem) {
-    if (!kid || item.status !== "completed" || updatingId !== null) {
+    const isRepeatable = item.recurrence_type === "repeatable";
+    const assignmentId = isRepeatable
+      ? item.done_ids?.[item.done_ids.length - 1]
+      : item.id;
+
+    if (
+      !kid ||
+      updatingId !== null ||
+      !assignmentId ||
+      (!isRepeatable && item.status !== "completed")
+    ) {
       return;
     }
 
@@ -549,7 +595,7 @@ export default function KidChoresPage() {
       const { data, error } = await supabase
         .rpc("undo_kid_chore", {
           p_kid_id: kid.id,
-          p_assignment_id: item.id,
+          p_assignment_id: assignmentId,
         })
         .single();
 
@@ -570,6 +616,10 @@ export default function KidChoresPage() {
       setChoreItems((previous) =>
         previous.map((entry) => {
           if (entry.id !== item.id) return entry;
+
+          if (isRepeatable) {
+            return { ...entry, done_ids: (entry.done_ids ?? []).slice(0, -1) };
+          }
 
           if (item.recurrence_type === "one_off") {
             return { ...entry, status: "assigned" };
@@ -838,6 +888,22 @@ export default function KidChoresPage() {
                           </button>
                         )}
                       </div>
+
+                      {item.recurrence_type === "repeatable" &&
+                        (item.done_ids?.length ?? 0) > 0 && (
+                          <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-[var(--success-border)] bg-[var(--success-soft)] px-4 py-2 text-sm font-semibold text-[var(--success-text)]">
+                            <span>✓ Done {item.done_ids?.length}× today</span>
+
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingUndoId(item.id)}
+                              disabled={updatingId !== null}
+                              className="rounded-full border border-[var(--border-strong)] bg-white px-3 py-1 text-xs font-semibold text-[var(--foreground)] disabled:opacity-60"
+                            >
+                              Undo last
+                            </button>
+                          </div>
+                        )}
 
                       {isConfirmingUndo && (
                         <div className="mt-4 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] p-4 text-center">
