@@ -1088,7 +1088,7 @@ export default function DashboardPage() {
                                     href={`/kids/${kid.id}/chores`}
                                     className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
                                   >
-                                    Chores
+                                    Chores <LinkSpinner />
                                   </Link>
 
                                   <button

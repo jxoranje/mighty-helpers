@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase/client";
 import logo from "@/app/components/images/logo.png";
 import AppNav from "@/app/components/AppNav";
+import { LinkSpinner } from "@/app/components/LinkSpinner";
 
 type HouseholdMemberLookup = {
   household_id: string;
@@ -221,7 +222,7 @@ export default function KidsPage() {
                       href="/login"
                       className="mt-3 inline-flex font-semibold underline underline-offset-4"
                     >
-                      Log in to your household
+                      Log in to your household  <LinkSpinner />
                     </Link>
                   )}
                 </div>
@@ -241,7 +242,7 @@ export default function KidsPage() {
                     href="/dashboard"
                     className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
                   >
-                    Open Parent Dashboard
+                    Open Parent Dashboard <LinkSpinner />
                   </Link>
                 </div>
               )}
@@ -265,7 +266,7 @@ export default function KidsPage() {
                               <p
                                 className={`text-sm font-semibold uppercase tracking-[0.18em] ${style.softText}`}
                               >
-                                Mighty Helper
+                                Mighty Helper 
                               </p>
 
                               <p className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
