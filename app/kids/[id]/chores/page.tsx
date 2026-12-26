@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { createBrowserClient } from "@/lib/supabase/client";
 import { CHORE_CATEGORY_LIST } from "@/lib/chore-categories";
 import AppNav from "@/app/components/AppNav";
+import { LinkSpinner } from "@/app/components/LinkSpinner";
 
 type RecurrenceType = "one_off" | "daily" | "weekly" | "biweekly" | "repeatable";
 
@@ -739,7 +740,7 @@ export default function KidChoresPage() {
                 href="/kids"
                 className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white px-4 py-2 text-sm font-medium text-[var(--foreground)] shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[var(--panel-soft)]"
               >
-                Back to helpers
+                Back to helpers <LinkSpinner />
               </Link>
             </section>
           </div>
@@ -1008,7 +1009,7 @@ export default function KidChoresPage() {
               href="/kids"
               className="inline-flex min-h-10 items-center justify-center rounded-full px-4 py-2 text-sm font-medium text-[var(--muted)] underline underline-offset-4 transition-colors hover:text-[var(--foreground)]"
             >
-              Choose a different helper
+              Choose a different helper <LinkSpinner />
             </Link>
           </div>
         </div>

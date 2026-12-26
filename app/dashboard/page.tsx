@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase/client";
 import AppNav from "@/app/components/AppNav";
 import logo from "@/app/components/images/logo.png";
+import { LinkSpinner } from "@/app/components/LinkSpinner";
 
 type HouseholdMemberLookup = {
   household_id: string;
