@@ -266,7 +266,7 @@ export default function KidsPage() {
                               <p
                                 className={`text-sm font-semibold uppercase tracking-[0.18em] ${style.softText}`}
                               >
-                                Mighty Helper 
+                                Mighty Helper <LinkSpinner />
                               </p>
 
                               <p className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
